@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroVerse | Explore the Human Mind</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;600;800&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Libraries (Three.js for 3D, GSAP for Animation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        /* --- 🎨 CSS VARIABLES & RESET --- */
+        :root {
+            --bg-color: #0A0A0A;
+            --primary-neon: #00F5FF;
+            --secondary-neon: #8A2BE2;
+            --text-color: #FFFFFF;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --font-main: 'Exo 2', sans-serif;
+            --font-header: 'Orbitron', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            width: 100vw;
+        }
+
+        /* --- 🌌 BACKGROUND CANVAS --- */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.6;
+        }
+
+        /* --- ⏳ LOADING SCREEN --- */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-color);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 1s ease;
+        }
+
+        .loader-brain {
+            width: 80px;
+            height: 80px;
+            border: 4px solid var(--primary-neon);
+            border-top: 4px solid transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 20px var(--primary-neon);
+            margin-bottom: 20px;
+        }
+
+        .loader-text {
+            font-family: var(--font-header);
+            letter-spacing: 2px;
+            color: var(--primary-neon);
+            text-transform: uppercase;
+        }
+
+        /* --- 🏠 HERO SECTION --- */
+        #hero {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        h1 {
+            font-family: var(--font-header);
+            font-size: 5rem;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, var(--primary-neon), #fff, var(--secondary-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 245, 255, 0.5);
+            margin-bottom: 20px;
+            opacity: 0; /* Animated by GSAP */
+            transform: translateY(30px);
+        }
+
+        .tagline {
+            font-size: 1.5rem;
+            color: #ccc;
+            margin-bottom: 40px;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .cta-btn {
+            padding: 15px 40px;
+            font-family: var(--font-header);
+            font-size: 1.2rem;
+            background: transparent;
+            color: var(--primary-neon);
+            border: 2px solid var(--primary-neon);
+            border-radius: 50px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: 0.3s;
+            text-decoration: none;
+            opacity: 0;
+            transform: translateY(30px);
+            box-shadow: 0 0 15px var(--primary-neon);
+        }
+
+        .cta-btn:hover {
+            background: var(--primary-neon);
+            color: #000;
+            box-shadow: 0 0 40px var(--primary-neon);
+        }
+
+        /* --- 🧠 SCROLL SECTIONS --- */
+        main {
+            position: relative;
+            z-index: 1;
+        }
+
+        .section {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 50px;
+            perspective: 1000px;
+        }
+
+        .card-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            padding: 30px;
+            border-radius: 20px;
+            transition: 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            opacity: 0; /* ScrollTrigger handles this */
+            transform: translateY(50px);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            border-color: var(--primary-neon);
+            box-shadow: 0 0 30px rgba(0, 245, 255, 0.2);
+        }
+
+        .card-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .glass-card h2 {
+            font-family: var(--font-header);
+            color: var(--primary-neon);
+            margin-bottom: 15px;
+            font-size: 1.8rem;
+        }
+
+        .glass-card p {
+            line-height: 1.6;
+            color: #ddd;
+        }
+
+        /* --- ⚡ SPECIFIC ZONE STYLES --- */
+        
+        /* Emotion Zone */
+        #emotion .glass-card {
+            border-color: rgba(255, 0, 85, 0.3);
+        }
+        #emotion .glass-card h2 { color: #ff0055; }
+        #emotion .glass-card:hover { box-shadow: 0 0 30px rgba(255, 0, 85, 0.3); }
+
+        /* Logic Zone */
+        #logic .glass-card {
+            border-color: rgba(0, 255, 100, 0.3);
+        }
+        #logic .glass-card h2 { color: #00ff64; }
+        #logic .glass-card:hover { box-shadow: 0 0 30px rgba(0, 255, 100, 0.3); }
+
+        /* Creativity Zone */
+        #creativity .glass-card {
+            border-color: rgba(255, 165, 0, 0.3);
+        }
+        #creativity .glass-card h2 { color: #ffa500; }
+        #creativity .glass-card:hover { box-shadow: 0 0 30px rgba(255, 165, 0, 0.3); }
+
+        /* --- 🎮 BONUS: QUIZ --- */
+        #quiz-section {
+            background: linear-gradient(180deg, transparent, rgba(0,0,0,0.8));
+        }
+        
+        .quiz-box {
+            background: rgba(0,0,0,0.8);
+            border: 1px solid var(--secondary-neon);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .quiz-options button {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            padding: 15px;
+            background: transparent;
+            border: 1px solid #555;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+            border-radius: 8px;
+        }
+
+        .quiz-options button:hover {
+            background: var(--secondary-neon);
+            border-color: var(--secondary-neon);
+        }
+
+        /* --- 💬 AI CHAT UI --- */
+        #chat-fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: var(--primary-neon);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 0 20px var(--primary-neon);
+            z-index: 100;
+            font-size: 24px;
+            color: #000;
+            transition: transform 0.3s;
+        }
+
+        #chat-fab:hover { transform: scale(1.1); }
+
+        #chat-window {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            width: 300px;
+            height: 400px;
+            background: rgba(10, 10, 10, 0.95);
+            border: 1px solid var(--primary-neon);
+            border-radius: 15px;
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        .chat-header {
+            padding: 15px;
+            background: var(--primary-neon);
+            color: #000;
+            font-weight: bold;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chat-body {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+        }
+
+        .chat-input-area {
+            padding: 10px;
+            border-top: 1px solid #333;
+            display: flex;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            outline: none;
+        }
+
+        /* --- 📱 RESPONSIVE --- */
+        @media (max-width: 768px) {
+            h1 { font-size: 3rem; }
+            .section { padding: 30px 20px; }
+            #chat-window { width: 90%; right: 5%; bottom: 100px; }
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- 🌌 3D Background -->
+    <div id="canvas-container"></div>
+
+    <!-- ⏳ Loading Screen -->
+    <div id="loader">
+        <div class="loader-brain"></div>
+        <div class="loader-text">Initializing NeuroVerse...</div>
+    </div>
+
+    <!-- 🏠 Hero Section -->
+    <header id="hero">
+        <h1>NeuroVerse</h1>
+        <p class="tagline">Enter the Mind. Explore Intelligence.</p>
+        <a href="#memory" class="cta-btn">Enter NeuroVerse</a>
+    </header>
+
+    <main>
+        <!-- 🧠 Memory Zone -->
+        <section id="memory" class="section">
+            <div class="card-container">
+                <div class="glass-card">
+                    <span class="card-icon">🧠</span>
+                    <h2>Short Term</h2>
+                    <p>The workspace of the mind. Holds information temporarily before it's either discarded or encoded into long-term memory.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">💾</span>
+                    <h2>Long Term</h2>
+                    <p>The vast archive. Stores experiences, skills, and knowledge for a lifetime. Powered by synaptic reinforcement.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">🔍</span>
+                    <h2>Recall</h2>
+                    <p>The retrieval process. Neurons fire in specific patterns to reconstruct past events and data.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ❤️ Emotion Zone -->
+        <section id="emotion" class="section">
+            <div class="card-container">
+                <div class="glass-card">
+                    <span class="card-icon">❤️</span>
+                    <h2>The Amygdala</h2>
+                    <p>The emotional processor. Responsible for fear, pleasure, and emotional memories.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">🌊</span>
+                    <h2>Dopamine</h2>
+                    <p>The reward chemical. Drives motivation and the feeling of satisfaction.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">⚡</span>
+                    <h2>Neural Waves</h2>
+                    <p>Brainwaves change frequency based on your emotional state, from Alpha (relaxed) to Beta (alert).</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 🔢 Logic Zone -->
+        <section id="logic" class="section">
+            <div class="card-container">
+                <div class="glass-card">
+                    <span class="card-icon">🔢</span>
+                    <h2>Prefrontal Cortex</h2>
+                    <p>The CEO of the brain. Handles planning, decision making, and complex cognitive behavior.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">🧩</span>
+                    <h2>Reasoning</h2>
+                    <p>The ability to draw conclusions from premises. The foundation of critical thinking.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">🔌</span>
+                    <h2>Binary Processing</h2>
+                    <p>Neurons fire or don't fire. It's the biological code that powers logic.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 🎨 Creativity Zone -->
+        <section id="creativity" class="section">
+            <div class="card-container">
+                <div class="glass-card">
+                    <span class="card-icon">🎨</span>
+                    <h2>Divergent Thinking</h2>
+                    <p>Generating multiple solutions to a single problem. The essence of imagination.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">🌌</span>
+                    <h2>Default Mode Network</h2>
+                    <p>Active when you daydream. Crucial for creativity and self-reflection.</p>
+                </div>
+                <div class="glass-card">
+                    <span class="card-icon">✨</span>
+                    <h2>Epiphany</h2>
+                    <p>The "Aha!" moment. A sudden burst of gamma waves connecting distant ideas.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 🎮 Quiz Section -->
+        <section id="quiz-section" class="section">
+            <div class="quiz-box glass-card">
+                <h2>Test Your Brain</h2>
+                <p id="quiz-question" style="margin-bottom: 20px; font-size: 1.2rem;">Which part of the brain is known as the emotional processor?</p>
+                <div class="quiz-options" id="quiz-options">
+                    <button onclick="checkAnswer(false)">Frontal Lobe</button>
+                    <button onclick="checkAnswer(true)">Amygdala</button>
+                    <button onclick="checkAnswer(false)">Cerebellum</button>
+                </div>
+                <p id="quiz-result" style="margin-top: 15px; font-weight: bold; display: none;"></p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 💬 Chat UI -->
+    <div id="chat-fab" onclick="toggleChat()">💬</div>
+    <div id="chat-window">
+        <div class="chat-header">
+            <span>Neuro AI</span>
+            <span style="cursor: pointer;" onclick="toggleChat()">✖</span>
+        </div>
+        <div class="chat-body" id="chat-body">
+            <div style="color: var(--primary-neon); margin-bottom: 10px;">Neuro AI: Hello! I am your neural guide. Ask me anything about the brain.</div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chat-input" placeholder="Type here..." onkeypress="handleChat(event)">
+            <button style="background:none; border:none; color:var(--primary-neon); cursor:pointer;">➤</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 🌌 1. THREE.JS SETUP (The 3D Brain) ---
+        const initThreeJS = () => {
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            
+            // Fog for depth
+            scene.fog = new THREE.FogExp2(0x0A0A0A, 0.002);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Create "Neural Cloud" (Particles)
+            const geometry = new THREE.BufferGeometry();
+            const count = 3000;
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+
+            for(let i = 0; i < count * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 15; // Spread particles
+                colors[i] = Math.random(); // Random colors
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Material: Glowing dots
+            const material = new THREE.PointsMaterial({
+                size: 0.05,
+                vertexColors: true,
+                color: 0x00F5FF, // Neon Blue base
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+
+            const particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            // Add a central "Core" sphere
+            const coreGeo = new THREE.IcosahedronGeometry(2, 1);
+            const coreMat = new THREE.MeshBasicMaterial({ 
+                color: 0x8A2BE2, 
+                wireframe: true,
+                transparent: true,
+                opacity: 0.3
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            scene.add(core);
+
+            camera.position.z = 5;
+
+            // Mouse Interaction
+            let mouseX = 0;
+            let mouseY = 0;
+            let targetX = 0;
+            let targetY = 0;
+
+            const windowHalfX = window.innerWidth / 2;
+            const windowHalfY = window.innerHeight / 2;
+
+            document.addEventListener('mousemove', (event) => {
+                mouseX = (event.clientX - windowHalfX);
+                mouseY = (event.clientY - windowHalfY);
+            });
+
+            // Animation Loop
+            const clock = new THREE.Clock();
+
+            const animate = () => {
+                requestAnimationFrame(animate);
+                const elapsedTime = clock.getElapsedTime();
+
+                targetX = mouseX * 0.001;
+                targetY = mouseY * 0.001;
+
+                // Rotate entire system
+                particles.rotation.y += 0.002;
+                particles.rotation.x += 0.001;
+
+                // Mouse interaction easing
+                particles.rotation.y += 0.05 * (targetX - particles.rotation.y);
+                particles.rotation.x += 0.05 * (targetY - particles.rotation.x);
+
+                // Pulse the core
+                core.rotation.z -= 0.005;
+                core.rotation.x -= 0.005;
+                const scale = 1 + Math.sin(elapsedTime * 2) * 0.1;
+                core.scale.set(scale, scale, scale);
+
+                renderer.render(scene, camera);
+            };
+
+            animate();
+
+            // Handle Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        // --- ⚡ 2. GSAP ANIMATIONS (Scroll & UI) ---
+        const initGSAP = () => {
+            gsap.registerPlugin(ScrollTrigger);
+
+            // Loading Screen
+            window.addEventListener('load', () => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    
+                    // Hero Animations after load
+                    gsap.to("h1", { opacity: 1, y: 0, duration: 1, ease: "power3.out" });
+                    gsap.to(".tagline", { opacity: 1, y: 0, duration: 1, delay: 0.3, ease: "power3.out" });
+                    gsap.to(".cta-btn", { opacity: 1, y: 0, duration: 1, delay: 0.6, ease: "power3.out" });
+                }, 1000);
+            });
+
+            // Scroll Animations for Sections
+            const sections = document.querySelectorAll('.section');
+            
+            sections.forEach(section => {
+                const cards = section.querySelectorAll('.glass-card');
+                
+                ScrollTrigger.create({
+                    trigger: section,
+                    start: "top 70%",
+                    onEnter: () => {
+                        gsap.to(cards, {
+                            opacity: 1,
+                            y: 0,
+                            duration: 0.8,
+                            stagger: 0.2,
+                            ease: "back.out(1.7)"
+                        });
+                    }
+                });
+            });
+        };
+
+        // --- 🎮 3. INTERACTIVE LOGIC ---
+        
+        // Quiz Logic
+        function checkAnswer(isCorrect) {
+            const result = document.getElementById('quiz-result');
+            const options = document.getElementById('quiz-options');
+            
+            result.style.display = 'block';
+            if(isCorrect) {
+                result.innerHTML = "✅ Correct! The Amygdala processes emotions.";
+                result.style.color = "#00ff64";
+            } else {
+                result.innerHTML = "❌ Incorrect. Try again!";
+                result.style.color = "#ff0055";
+            }
+        }
+
+        // Chat Logic
+        function toggleChat() {
+            const chat = document.getElementById('chat-window');
+            chat.style.display = chat.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function handleChat(e) {
+            if(e.key === 'Enter') {
+                const input = document.getElementById('chat-input');
+                const body = document.getElementById('chat-body');
+                const text = input.value;
+                
+                if(text.trim() === "") return;
+
+                // User Message
+                body.innerHTML += `<div style="text-align:right; margin: 5px 0; color: #fff;">You: ${text}</div>`;
+                input.value = "";
+
+                // Fake AI Response
+                setTimeout(() => {
+                    body.innerHTML += `<div style="text-align:left; margin: 5px 0; color: var(--primary-neon);">Neuro AI: That's fascinating! In the NeuroVerse, we simulate that concept using neural networks.</div>`;
+                    body.scrollTop = body.scrollHeight;
+                }, 1000);
+            }
+        }
+
+        // --- 🚀 INITIALIZATION ---
+        initThreeJS();
+        initGSAP();
+
+    </script>
+</body>
+</html>
